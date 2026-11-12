@@ -4,6 +4,8 @@
   "description": "Backend RESTful API untuk manajemen inventaris bahan segar UMKM Lapak Steak.",
   "main": "hitungStok.js",
   "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
     "cli": "node cli/index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -20,6 +22,7 @@
   },
   "homepage": "https://github.com/alfittorizki123-create/cek#readme",
   "dependencies": {
-    "dotenv": "^18.0.10"
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
   }
 }

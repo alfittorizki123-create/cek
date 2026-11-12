@@ -19,7 +19,18 @@ Copy-Item .env.example .env
 
 ## Panduan Menjalankan
 
-### 1. CLI Pencatat Stok (Modul 1)
+### 1. Server REST API Express (Modul 3)
+Jalankan server pengembangan (auto-restart saat file disimpan):
+```powershell
+npm run dev
+```
+Atau mode produksi dasar:
+```powershell
+npm start
+```
+Server berjalan di `http://localhost:3000` (daftar lengkap endpoint ada di `docs/api-contract.md`).
+
+### 2. CLI Pencatat Stok (Modul 1)
 Menambah mutasi stok (`masuk`, `terpakai`, `terbuang`) yang tersimpan ke file JSON:
 ```powershell
 npm run cli -- tambah ayam masuk 10
@@ -31,7 +42,7 @@ Melihat ringkasan sisa stok:
 npm run cli -- lihat
 ```
 
-### 2. Skrip Contoh Memori (Modul 0)
+### 3. Skrip Contoh Memori (Modul 0)
 ```powershell
 node hitungStok.js
 ```
