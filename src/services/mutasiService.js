@@ -3,31 +3,26 @@ const AppError = require('../errors/AppError');
 const JENIS_VALID = ['masuk', 'terpakai', 'terbuang'];
 const SATU_HARI_MS = 24 * 60 * 60 * 1000;
 
-function hitungSisaPerBahan(daftarMutasi, bahanId) {
-  return daftarMutasi
-    .filter((m) => m.bahan_id === bahanId)
-    .reduce((total, m) => (m.jenis === 'masuk' ? total + m.jumlah : total - m.jumlah), 0);
+function hitungSisaDariMutasi(daftarMutasi = []) {
+  return daftarMutasi.reduce((total, m) => {
+    return m.jenis === 'masuk' ? total + m.jumlah : total - m.jumlah;
+  }, 0);
 }
 
-function buatMutasiService(store) {
-  function namaBahanById(bahanId) {
-    const bahan = store.bahan.find((b) => b.id === bahanId);
-    return bahan ? bahan.nama : null;
-  }
-
-  function semua(query = {}) {
+function buatMutasiService(prisma) {
+  async function semua(query = {}) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
-    const sort = query.sort || '-tanggal';
+    const sort = query.sort === 'tanggal' ? 'asc' : 'desc';
 
-    let hasil = store.mutasi.map((m) => ({
-      ...m,
-      nama_bahan: namaBahanById(m.bahan_id),
-    }));
+    const where = {};
 
     if (query.bahan_id !== undefined) {
-      const filterBahanId = Number(query.bahan_id);
-      hasil = hasil.filter((m) => m.bahan_id === filterBahanId);
+      const bahanId = Number(query.bahan_id);
+      if (!Number.isInteger(bahanId)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Filter bahan_id harus berupa angka bulat');
+      }
+      where.bahan_id = bahanId;
     }
 
     if (query.jenis !== undefined) {
@@ -37,16 +32,31 @@ function buatMutasiService(store) {
           `Nilai 'jenis' harus salah satu dari: ${JENIS_VALID.join(', ')}`,
         ]);
       }
-      hasil = hasil.filter((m) => m.jenis === jenis);
+      where.jenis = jenis;
     }
 
-    const arah = sort === 'tanggal' ? 1 : -1;
-    hasil.sort((a, b) => (new Date(a.tanggal) - new Date(b.tanggal)) * arah);
+    const [totalData, rows] = await Promise.all([
+      prisma.mutasiStok.count({ where }),
+      prisma.mutasiStok.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { tanggal: sort },
+        include: { bahan: { select: { nama: true } } },
+      }),
+    ]);
 
-    const totalData = hasil.length;
+    const items = rows.map((r) => ({
+      id: r.id,
+      bahan_id: r.bahan_id,
+      nama_bahan: r.bahan ? r.bahan.nama : null,
+      jenis: r.jenis,
+      jumlah: r.jumlah,
+      tanggal: r.tanggal,
+      catatan: r.catatan,
+    }));
+
     const totalHalaman = Math.max(1, Math.ceil(totalData / limit));
-    const offset = (page - 1) * limit;
-    const items = hasil.slice(offset, offset + limit);
 
     return {
       items,
@@ -59,16 +69,33 @@ function buatMutasiService(store) {
     };
   }
 
-  function cariById(id) {
+  async function cariById(id) {
     const mutasiId = Number(id);
-    const ditemukan = store.mutasi.find((m) => m.id === mutasiId);
-    if (!ditemukan) {
+    if (!Number.isInteger(mutasiId)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'ID mutasi harus berupa angka bulat');
+    }
+
+    const r = await prisma.mutasiStok.findUnique({
+      where: { id: mutasiId },
+      include: { bahan: { select: { nama: true } } },
+    });
+
+    if (!r) {
       throw new AppError(404, 'RESOURCE_NOT_FOUND', `Mutasi dengan id ${id} tidak ditemukan`);
     }
-    return ditemukan;
+
+    return {
+      id: r.id,
+      bahan_id: r.bahan_id,
+      nama_bahan: r.bahan ? r.bahan.nama : null,
+      jenis: r.jenis,
+      jumlah: r.jumlah,
+      tanggal: r.tanggal,
+      catatan: r.catatan,
+    };
   }
 
-  function catat(payload) {
+  async function catat(payload) {
     const bahanId = Number(payload.bahan_id);
     const jenis = typeof payload.jenis === 'string' ? payload.jenis.trim().toLowerCase() : '';
     const jumlah = Number(payload.jumlah);
@@ -79,50 +106,69 @@ function buatMutasiService(store) {
       ]);
     }
 
-    const bahan = store.bahan.find((b) => b.id === bahanId);
-    if (!bahan) {
-      throw new AppError(404, 'RESOURCE_NOT_FOUND', `Bahan dengan id ${payload.bahan_id} tidak ditemukan`);
-    }
+    // Eksekusi transaksi ACID terisolasi
+    return await prisma.$transaction(async (tx) => {
+      const bahan = await tx.bahan.findUnique({
+        where: { id: bahanId },
+      });
 
-    const sisaSaatIni = hitungSisaPerBahan(store.mutasi, bahanId);
-    if (jenis !== 'masuk' && sisaSaatIni < jumlah) {
-      throw new AppError(
-        422,
-        'INSUFFICIENT_STOCK',
-        `Stok ${bahan.nama} tidak mencukupi (tersisa ${sisaSaatIni} ${bahan.satuan}, diminta ${jumlah} ${bahan.satuan})`
-      );
-    }
+      if (!bahan) {
+        throw new AppError(404, 'RESOURCE_NOT_FOUND', `Bahan dengan id ${bahanId} tidak ditemukan`);
+      }
 
-    const mutasiBaru = {
-      id: store.nextMutasiId++,
-      bahan_id: bahanId,
-      jenis,
-      jumlah,
-      tanggal: payload.tanggal || new Date().toISOString(),
-      catatan: payload.catatan ? String(payload.catatan).trim() : '',
-    };
+      const mutasiSebelum = await tx.mutasiStok.findMany({
+        where: { bahan_id: bahanId },
+      });
 
-    store.mutasi.push(mutasiBaru);
-    const sisaTerkini = hitungSisaPerBahan(store.mutasi, bahanId);
+      const sisaSaatIni = hitungSisaDariMutasi(mutasiSebelum);
 
-    return {
-      ...mutasiBaru,
-      sisa_stok_terkini: sisaTerkini,
-    };
+      if (jenis !== 'masuk' && sisaSaatIni < jumlah) {
+        throw new AppError(
+          422,
+          'INSUFFICIENT_STOCK',
+          `Stok ${bahan.nama} tidak mencukupi (tersisa ${sisaSaatIni} ${bahan.satuan}, diminta ${jumlah} ${bahan.satuan})`
+        );
+      }
+
+      const mutasiBaru = await tx.mutasiStok.create({
+        data: {
+          bahan_id: bahanId,
+          jenis,
+          jumlah,
+          tanggal: payload.tanggal ? new Date(payload.tanggal) : new Date(),
+          catatan: payload.catatan ? String(payload.catatan).trim() : null,
+        },
+      });
+
+      const sisaTerkini = jenis === 'masuk' ? sisaSaatIni + jumlah : sisaSaatIni - jumlah;
+
+      return {
+        id: mutasiBaru.id,
+        bahan_id: mutasiBaru.bahan_id,
+        jenis: mutasiBaru.jenis,
+        jumlah: mutasiBaru.jumlah,
+        tanggal: mutasiBaru.tanggal,
+        sisa_stok_terkini: sisaTerkini,
+      };
+    });
   }
 
-  function ringkasanStok() {
+  async function ringkasanStok() {
+    const daftarBahan = await prisma.bahan.findMany({
+      include: {
+        mutasi: {
+          orderBy: { tanggal: 'desc' },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+
     const sekarang = Date.now();
 
-    return store.bahan.map((bahan) => {
-      const mutasiBahan = store.mutasi.filter((m) => m.bahan_id === bahan.id);
-      const sisaStok = hitungSisaPerBahan(store.mutasi, bahan.id);
+    return daftarBahan.map((bahan) => {
+      const sisaStok = hitungSisaDariMutasi(bahan.mutasi);
+      const masukTerakhir = bahan.mutasi.find((m) => m.jenis === 'masuk') || null;
 
-      const daftarMasuk = mutasiBahan
-        .filter((m) => m.jenis === 'masuk')
-        .sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
-
-      const masukTerakhir = daftarMasuk[0] || null;
       const usiaSimpanHari = masukTerakhir
         ? Math.max(0, Math.floor((sekarang - new Date(masukTerakhir.tanggal).getTime()) / SATU_HARI_MS))
         : null;

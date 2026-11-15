@@ -1,6 +1,6 @@
 function buatMutasiController(mutasiService) {
-  function getSemua(req, res) {
-    const { items, meta } = mutasiService.semua(req.query);
+  async function getSemua(req, res) {
+    const { items, meta } = await mutasiService.semua(req.query);
     res.status(200).json({
       success: true,
       message: 'Riwayat mutasi stok berhasil diambil',
@@ -9,8 +9,8 @@ function buatMutasiController(mutasiService) {
     });
   }
 
-  function getDetail(req, res) {
-    const data = mutasiService.cariById(req.params.id);
+  async function getDetail(req, res) {
+    const data = await mutasiService.cariById(req.params.id);
     res.status(200).json({
       success: true,
       message: 'Detail mutasi berhasil diambil',
@@ -18,8 +18,8 @@ function buatMutasiController(mutasiService) {
     });
   }
 
-  function catatMutasi(req, res) {
-    const data = mutasiService.catat(req.body || {});
+  async function catatMutasi(req, res) {
+    const data = await mutasiService.catat(req.body || {});
     res.status(201).json({
       success: true,
       message: 'Mutasi stok berhasil dicatat',
@@ -27,8 +27,8 @@ function buatMutasiController(mutasiService) {
     });
   }
 
-  function getRingkasan(req, res) {
-    const data = mutasiService.ringkasanStok();
+  async function getRingkasan(req, res) {
+    const data = await mutasiService.ringkasanStok();
     res.status(200).json({
       success: true,
       message: 'Ringkasan stok berhasil diambil',

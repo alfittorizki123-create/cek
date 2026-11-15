@@ -1,5 +1,5 @@
 const express = require('express');
-const { buatMemoryStore } = require('./data/memoryStore');
+const prisma = require('./db/prisma');
 const { buatBahanService } = require('./services/bahanService');
 const { buatBahanController } = require('./controllers/bahanController');
 const { buatBahanRoutes } = require('./routes/bahanRoutes');
@@ -10,12 +10,12 @@ const { buatStokRoutes } = require('./routes/stokRoutes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
 const app = express();
-const store = buatMemoryStore();
 
-const bahanService = buatBahanService(store);
+// Seluruh service sekarang disuntik Prisma Client (PostgreSQL)
+const bahanService = buatBahanService(prisma);
 const bahanController = buatBahanController(bahanService);
 
-const mutasiService = buatMutasiService(store);
+const mutasiService = buatMutasiService(prisma);
 const mutasiController = buatMutasiController(mutasiService);
 
 app.use(express.json());
@@ -40,7 +40,6 @@ app.use('/api/v1/bahan', buatBahanRoutes(bahanController));
 app.use('/api/v1/mutasi', buatMutasiRoutes(mutasiController));
 app.use('/api/v1/stok', buatStokRoutes(mutasiController));
 
-// Wajib dipasang PALING AKHIR setelah semua route
 app.use(notFoundHandler);
 app.use(errorHandler);
 

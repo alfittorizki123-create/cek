@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Bahan {
+  id                Int          @id @default(autoincrement())
+  nama              String       @unique
+  satuan            String       @default("kg")
+  batas_simpan_hari Int          @default(3)
+  batas_stok_minim  Float        @default(1.0)
+  created_at        DateTime     @default(now())
+  updated_at        DateTime     @updatedAt
+  mutasi            MutasiStok[]
+
+  @@map("bahan")
+}
+
+model MutasiStok {
+  id       Int      @id @default(autoincrement())
+  bahan_id Int
+  jenis    String
+  jumlah   Float
+  tanggal  DateTime @default(now())
+  catatan  String?
+  bahan    Bahan    @relation(fields: [bahan_id], references: [id], onDelete: Cascade)
+
+  @@index([bahan_id, tanggal])
+  @@map("mutasi_stok")
+}

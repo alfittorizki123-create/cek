@@ -70,7 +70,7 @@ Backend manajemen stok bahan segar (buncis, kentang, wortel, tomat, ayam).
   - *Proyek:* Server Express di `src/` dengan in-memory state sesuai kontrak Modul 2.
   - *DoD:* Semua endpoint teruji via REST client, middleware error terpusat, struktur berlapis rapi, tag `v3-modul3`.
 
-- [ ] **Modul 4 - Database**
+- [x] **Modul 4 - Database**
   - *Materi:* SQL, PostgreSQL, relasi, normalisasi, index, migration, ACID, EXPLAIN query, ORM (Prisma), Supabase intro.
   - *Proyek:* Migrasi dari memori ke PostgreSQL. Tabel `bahan` dan `mutasi_stok`, kalkulasi stok & usia simpan otomatis via query/migration.
   - *DoD:* Data persisten, integritas relasi/constraint aman, tolak mutasi stok minus, analisis 1 query dengan EXPLAIN, tag `v4-modul4`.

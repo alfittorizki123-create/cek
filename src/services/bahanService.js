@@ -1,32 +1,45 @@
 const AppError = require('../errors/AppError');
 
-function hitungSisaPerBahan(daftarMutasi, bahanId) {
-  return daftarMutasi
-    .filter((m) => m.bahan_id === bahanId)
-    .reduce((total, m) => {
-      return m.jenis === 'masuk' ? total + m.jumlah : total - m.jumlah;
-    }, 0);
+function hitungSisaDariMutasi(daftarMutasi = []) {
+  return daftarMutasi.reduce((total, m) => {
+    return m.jenis === 'masuk' ? total + m.jumlah : total - m.jumlah;
+  }, 0);
 }
 
-function buatBahanService(store) {
-  function denganSisaStok(item) {
-    return { ...item, sisa_stok: hitungSisaPerBahan(store.mutasi, item.id) };
+function buatBahanService(prisma) {
+  function formatBahan(item) {
+    const sisa = hitungSisaDariMutasi(item.mutasi);
+    const { mutasi, ...sisaKolom } = item;
+    return { ...sisaKolom, sisa_stok: sisa };
   }
 
-  function semua() {
-    return store.bahan.map(denganSisaStok);
+  async function semua() {
+    const daftar = await prisma.bahan.findMany({
+      include: { mutasi: true },
+      orderBy: { id: 'asc' },
+    });
+    return daftar.map(formatBahan);
   }
 
-  function cariById(id) {
+  async function cariById(id) {
     const bahanId = Number(id);
-    const ditemukan = store.bahan.find((b) => b.id === bahanId);
-    if (!ditemukan) {
+    if (!Number.isInteger(bahanId)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'ID bahan harus berupa angka bulat');
+    }
+
+    const item = await prisma.bahan.findUnique({
+      where: { id: bahanId },
+      include: { mutasi: true },
+    });
+
+    if (!item) {
       throw new AppError(404, 'RESOURCE_NOT_FOUND', `Bahan dengan id ${id} tidak ditemukan`);
     }
-    return denganSisaStok(ditemukan);
+
+    return formatBahan(item);
   }
 
-  function tambah(payload) {
+  async function tambah(payload) {
     const { nama, satuan, batas_simpan_hari, batas_stok_minim } = payload;
     const namaBersih = typeof nama === 'string' ? nama.trim().toLowerCase() : '';
 
@@ -36,29 +49,42 @@ function buatBahanService(store) {
       ]);
     }
 
-    if (store.bahan.some((b) => b.nama === namaBersih)) {
+    const sudahAda = await prisma.bahan.findUnique({
+      where: { nama: namaBersih },
+    });
+
+    if (sudahAda) {
       throw new AppError(409, 'DUPLICATE_RESOURCE', `Bahan '${namaBersih}' sudah terdaftar`);
     }
 
-    const bahanBaru = {
-      id: store.nextBahanId++,
-      nama: namaBersih,
-      satuan: satuan.trim().toLowerCase(),
-      batas_simpan_hari: Number(batas_simpan_hari ?? 3),
-      batas_stok_minim: Number(batas_stok_minim ?? 1),
-    };
+    const bahanBaru = await prisma.bahan.create({
+      data: {
+        nama: namaBersih,
+        satuan: satuan.trim().toLowerCase(),
+        batas_simpan_hari: Number(batas_simpan_hari ?? 3),
+        batas_stok_minim: Number(batas_stok_minim ?? 1.0),
+      },
+    });
 
-    store.bahan.push(bahanBaru);
-    return denganSisaStok(bahanBaru);
+    return { ...bahanBaru, sisa_stok: 0 };
   }
 
-  function ubah(id, payload) {
+  async function ubah(id, payload) {
     const bahanId = Number(id);
-    const item = store.bahan.find((b) => b.id === bahanId);
+    if (!Number.isInteger(bahanId)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'ID bahan harus berupa angka bulat');
+    }
+
+    const item = await prisma.bahan.findUnique({
+      where: { id: bahanId },
+      include: { mutasi: true },
+    });
+
     if (!item) {
       throw new AppError(404, 'RESOURCE_NOT_FOUND', `Bahan dengan id ${id} tidak ditemukan`);
     }
 
+    const dataUpdate = {};
     const { nama, satuan, batas_simpan_hari, batas_stok_minim } = payload;
 
     if (nama !== undefined) {
@@ -66,26 +92,40 @@ function buatBahanService(store) {
       if (!namaBaru) {
         throw new AppError(400, 'VALIDATION_ERROR', 'Input tidak valid', ["Field 'nama' tidak boleh kosong"]);
       }
-      if (store.bahan.some((b) => b.nama === namaBaru && b.id !== bahanId)) {
+      const namaKembar = await prisma.bahan.findFirst({
+        where: { nama: namaBaru, NOT: { id: bahanId } },
+      });
+      if (namaKembar) {
         throw new AppError(409, 'DUPLICATE_RESOURCE', `Bahan '${namaBaru}' sudah terdaftar`);
       }
-      item.nama = namaBaru;
+      dataUpdate.nama = namaBaru;
     }
 
-    if (satuan !== undefined) item.satuan = String(satuan).trim().toLowerCase();
-    if (batas_simpan_hari !== undefined) item.batas_simpan_hari = Number(batas_simpan_hari);
-    if (batas_stok_minim !== undefined) item.batas_stok_minim = Number(batas_stok_minim);
+    if (satuan !== undefined) dataUpdate.satuan = String(satuan).trim().toLowerCase();
+    if (batas_simpan_hari !== undefined) dataUpdate.batas_simpan_hari = Number(batas_simpan_hari);
+    if (batas_stok_minim !== undefined) dataUpdate.batas_stok_minim = Number(batas_stok_minim);
 
-    return denganSisaStok(item);
+    const hasil = await prisma.bahan.update({
+      where: { id: bahanId },
+      data: dataUpdate,
+      include: { mutasi: true },
+    });
+
+    return formatBahan(hasil);
   }
 
-  function hapus(id) {
+  async function hapus(id) {
     const bahanId = Number(id);
-    const index = store.bahan.findIndex((b) => b.id === bahanId);
-    if (index === -1) {
+    if (!Number.isInteger(bahanId)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'ID bahan harus berupa angka bulat');
+    }
+
+    const item = await prisma.bahan.findUnique({ where: { id: bahanId } });
+    if (!item) {
       throw new AppError(404, 'RESOURCE_NOT_FOUND', `Bahan dengan id ${id} tidak ditemukan`);
     }
-    store.bahan.splice(index, 1);
+
+    await prisma.bahan.delete({ where: { id: bahanId } });
   }
 
   return { semua, cariById, tambah, ubah, hapus };
