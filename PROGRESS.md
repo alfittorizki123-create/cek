@@ -5,13 +5,13 @@ Dokumen ini adalah sumber kebenaran (single source of truth) untuk melacak statu
 ---
 
 ## Log Aktivitas Terakhir
-- **Waktu Pembaruan:** 2026-11-12 23:45:30
-- **Modul Sedang Dipelajari:** Modul 3 - Express
-- **Langkah Aktif:** [Modul 3 / Langkah 5] Commit Server Express & Gerbang Kelulusan (5 Pertanyaan Pemahaman)
+- **Waktu Pembaruan:** 2026-11-13 08:30:00
+- **Modul Sedang Dipelajari:** Modul 3 - Express (Lulus) -> Siap Masuk Modul 4 - Database
+- **Langkah Aktif:** [Modul 3 / Langkah 6] Kunci Tag `v3-modul3`, Push GitHub, & Cek Prasyarat Modul 4
 - **Topik Pembahasan:**
-  - Seluruh 9 endpoint kontrak v1 teruji di Postman (`422 INSUFFICIENT_STOCK`, `200 Ringkasan Usia Simpan`, `201 Created`, `404 RESOURCE_NOT_FOUND`)
-  - Dokumentasi `README.md` diperbarui dengan panduan menjalankan server Express (`npm run dev` / `npm start`)
-  - Persiapan commit akhir & evaluasi pemahaman Modul 3
+  - Evaluasi 5 pertanyaan Modul 3 tuntas dan lulus 100%
+  - Seluruh endpoint REST v1 teruji di Postman
+  - Arsitektur berlapis (routes, controllers, services, in-memory store) dan error handling terpusat terverifikasi
 
 ---
 
@@ -19,7 +19,8 @@ Dokumen ini adalah sumber kebenaran (single source of truth) untuk melacak statu
 - [x] Modul 0: Fondasi (Lulus - Tag `v0-modul0` di commit `05c2081`)
 - [x] Modul 1: Node.js (Lulus - Tag `v1-modul1` di commit `f6255e2`)
 - [x] Modul 2: HTTP & REST (Lulus - Tag `v2-modul2` di commit `6987399`)
-- [ ] Modul 3: Express (Menunggu commit & 5 kuis kelulusan)
+- [x] Modul 3: Express (Lulus - Siap tag `v3-modul3` & push GitHub)
+- [ ] Modul 4: Database PostgreSQL (Siap dimulai)
 - [ ] Modul 4: Database PostgreSQL (Belum dimulai)
 - [ ] Modul 5: Validasi, Auth & Keamanan (Belum dimulai)
 - [ ] Modul 6: Kualitas & Dokumentasi (Belum dimulai)

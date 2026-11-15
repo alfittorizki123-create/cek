@@ -65,7 +65,7 @@ Backend manajemen stok bahan segar (buncis, kentang, wortel, tomat, ayam).
   - *Proyek:* Dokumen kontrak API di `docs/api-contract.md` (bahan & mutasi stok).
   - *DoD:* Minimal 8 endpoint terdokumentasi, format error seragam, argumentasi status code jelas, tag `v2-modul2`.
 
-- [ ] **Modul 3 - Express**
+- [x] **Modul 3 - Express**
   - *Materi:* Server Express, routing, middleware, req/res object, struktur folder berlapis (routes, controllers, services), central error handler, SOLID dasar.
   - *Proyek:* Server Express di `src/` dengan in-memory state sesuai kontrak Modul 2.
   - *DoD:* Semua endpoint teruji via REST client, middleware error terpusat, struktur berlapis rapi, tag `v3-modul3`.
