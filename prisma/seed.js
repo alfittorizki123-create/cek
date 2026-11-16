@@ -1,10 +1,12 @@
 require('dotenv').config({ quiet: true });
+const bcrypt = require('bcryptjs');
 const prisma = require('../src/db/prisma');
 
 async function main() {
   console.log('Membersihkan data lama...');
   await prisma.mutasiStok.deleteMany();
   await prisma.bahan.deleteMany();
+  await prisma.user.deleteMany();
 
   console.log('Menyemai data master bahan...');
   const ayam = await prisma.bahan.create({
@@ -35,6 +37,26 @@ async function main() {
       { bahan_id: wortel.id, jenis: 'masuk', jumlah: 5.0, tanggal: kemarin, catatan: 'Stok awal wortel' },
       { bahan_id: tomat.id, jenis: 'masuk', jumlah: 3.0, tanggal: kemarin, catatan: 'Stok awal tomat' },
       { bahan_id: buncis.id, jenis: 'masuk', jumlah: 4.0, tanggal: kemarin, catatan: 'Stok awal buncis' },
+    ],
+  });
+
+  console.log('Menyemai akun pengguna (password di-hash dengan bcrypt)...');
+  const passwordHash = await bcrypt.hash('password123', 10);
+
+  await prisma.user.createMany({
+    data: [
+      {
+        nama: 'Pak Bos (Pemilik)',
+        email: 'pemilik@lapaksteak.com',
+        password: passwordHash,
+        role: 'pemilik',
+      },
+      {
+        nama: 'Budi (Karyawan)',
+        email: 'karyawan@lapaksteak.com',
+        password: passwordHash,
+        role: 'karyawan',
+      },
     ],
   });
 

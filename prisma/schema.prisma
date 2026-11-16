@@ -31,3 +31,15 @@ model MutasiStok {
   @@index([bahan_id, tanggal])
   @@map("mutasi_stok")
 }
+
+model User {
+  id         Int      @id @default(autoincrement())
+  nama       String
+  email      String   @unique
+  password   String
+  role       String   @default("karyawan")
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("users")
+}
